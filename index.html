@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ほえろ！ガオスケ 〜アフリカ統一〜</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="追い出された1頭のライオンが、縄張り争いのアクションと、仲間・家族・成長のロールプレイングで、国とアフリカ大陸の統一をめざす。スマホとパソコンのブラウザで無料で遊べます。">
+<meta property="og:title" content="ほえろ！ガオスケ 〜アフリカ統一〜">
+<meta property="og:description" content="追い出された1頭のライオンが、縄張り争いのアクションと、仲間・家族・成長のロールプレイングで、国とアフリカ大陸の統一をめざす。スマホとパソコンのブラウザで無料で遊べます。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hitohiracorp-bit.github.io/hoero-gaosuke/">
+<meta property="og:image" content="https://hitohiracorp-bit.github.io/hoero-gaosuke/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#22160f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦁</text></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="style.css?v=202612191543">
+</head>
+<body>
+<main id="game" hidden>
+  <header id="hud">
+    <div id="hFace"></div>
+    <div class="when"><b id="hName"></b><b id="hLv"></b><div class="bar"><i id="hXp"></i></div><small id="hXpT"></small></div>
+    <div class="land"><span id="hGoal"></span><div class="bar"><i id="hBar"></i></div></div>
+    <button id="menuB" class="sq" aria-label="メニュー">☰</button>
+  </header>
+  <section id="mapW" aria-label="地図">
+    <svg id="map" role="group"></svg>
+    <div class="zoom"><button id="zIn" class="sq" aria-label="地図を大きく">＋</button><button id="zOut" class="sq" aria-label="地図を小さく">−</button><button id="zAll" class="sq">全体</button></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <aside id="panel"><div id="info"></div><div class="cmd"><button id="packB" class="sub">群れ</button><button id="campB" class="sub">昼寝する</button><button id="rivB" class="sub">川をのぞく</button></div></aside>
+</main>
+<div id="scr"></div>
+<div id="fight" hidden></div>
+<div id="dlg" hidden role="dialog" aria-modal="true"></div>
+<script src="map.js?v=202612191543"></script>
+<script src="data.js?v=202612191543"></script>
+<script src="act.js?v=202612191543"></script>
+<script src="rpg.js?v=202612191543"></script>
+<script src="fur.js?v=202612191543"></script>
+<script src="art.js?v=202612191543"></script>
+<script src="sprite.js?v=202612191543"></script>
+<script src="sound.js?v=202612191543"></script>
+<script src="fight.js?v=202612191543"></script>
+<script src="ads.js?v=202612191543"></script>
+<script src="river.js?v=202612191543"></script>
+<script src="pride.js?v=202612191543"></script>
+<script src="main.js?v=202612191543"></script>
+</body>
+</html>
