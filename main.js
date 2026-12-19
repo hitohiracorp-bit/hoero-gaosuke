@@ -3,6 +3,12 @@ const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']
 const KEY = 'lion_save2'; // 陣取り版の lion_save1 とは形が違うので分けている
 let sel = null, view = null, lock = false, els = {};
 
+// アプリ版の広告と買い切り。ウェブには window.APP_STORE が無いので、どれも何もしない。
+// 区切りの広告は、野原から地図にもどった所だけ。出すかどうかは向こうが決める（初回まで・前の広告からの間）。
+const INAPP = () => !!window.APP_STORE;
+const ADBREAK = () => window.APP_STORE ? window.APP_STORE.next() : Promise.resolve(false);
+const ADSHOP = () => { if (window.APP_STORE) window.APP_STORE.open() };
+
 // ---- 保存（何かが変わるたびに自動で）
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v == 2 && HOMES[d.home] ? d : null } catch (e) { return null } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { } }
@@ -147,7 +153,7 @@ async function growth() {
 }
 async function walk(id) {
   if (lock) return; lock = true; Snd.init(); const r = await playField(fieldOpt(id, 'walk'), hooks(id)); S.time += r.sec; Snd.scene('map');
-  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } await growth(); lock = false; save(); paint();
+  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } await growth(); await ADBREAK(); lock = false; save(); paint();
 }
 async function attack(id) {
   if (lock || !canEnter(id)) return; lock = true; Snd.init(); const king = isHome(id), k = S.reg[id], p = pl(id);
@@ -163,7 +169,7 @@ async function attack(id) {
     } else await ask(`<h2>${p.n}を縄張りにした</h2><p class="fact">${p.d}</p>`);
     await growth(); if (!unified()) await prideEvent();
   } else { S.ko++; S.lost = (S.lost || 0) + 1; Snd.scene('map'); if (r.res == 'lose') await talk([['saba', , S.ko == 1 ? 'おかえり。生きて帰ったなら、負けじゃないよ。経験は残ってるしね。' : '相手も疲れてるみたい。次は、さっきより弱ってるはず。']], [['もう一度考える', , 'main']]); else toast([['bad', 'しっぽを巻いて帰った。']]) }
-  sel = null; await growth(); save(); paint(); lock = false; if (unified()) finish();
+  sel = null; await growth(); save(); paint(); if (!unified()) await ADBREAK(); lock = false; if (unified()) finish();
 }
 
 // ---- 昼寝（会話）
@@ -225,7 +231,7 @@ async function finish() {
   $('scr').innerHTML = `<div class="title">${scene('sv')}<div class="hero">${lion(CH.me, 'roar')}</div><h1 class="s">アフリカ統一</h1><p>${esc(S.name)}は、大陸じゅうに聞こえる声でほえた。<br>そして、20時間寝た。</p><div class="go"><button class="main" id="res">成績を見る</button></div></div>`;
   $('res').onclick = async () => {
     await ask(`<h2>${rk[0]}</h2><p>${rk[1]}</p><div class="st"><div>レベル<b>${S.lv}</b></div><div>野原にいた時間<b>${m}分</b></div><div>追い返された<b>${l}回</b></div><div>助けた動物<b>${S.quests || 0}頭</b></div><div>群れ<b>${prideN()}頭</b></div><div>ボス<b>${S.gen + 1}代目</b></div><div>生まれた子<b>${S.born}頭</b></div><div>追い払った密猟団<b>${S.poach || 0}組</b></div><div>ニャー<b>${S.nya}回</b></div></div><p class="fact">本物のライオンの縄張りは小さくなり続けていて、昔の1割もないとされる。野生の数は2万頭あまりと見積もられている。</p>`, [['表紙へもどる']]);
-    wipe(); title();
+    await ADBREAK(); wipe(); title();
   };
   lock = false;
 }
@@ -250,14 +256,18 @@ function homes() {
 function play() { $('scr').innerHTML = ''; $('game').hidden = false; sel = null; lock = false; drawMap(); if (unified()) finish() }
 $('menuB').onclick = async () => {
   if (lock) return; lock = true; Snd.init();
-  const i = await ask('<h2>メニュー</h2>', [['あそびにもどる', , 'main'], ['縄張り手帳'], ['あそびかた'], [`音：${Snd.on ? 'あり' : 'なし'}`], ['表紙へもどる（自動で保存ずみ）']]);
-  if (i == 1) {
+  const M = [['あそびにもどる', , 'main'], ['縄張り手帳'], ['あそびかた'], [`音：${Snd.on ? 'あり' : 'なし'}`]];
+  if (INAPP()) M.push(['広告を消す']);
+  M.push(['表紙へもどる（自動で保存ずみ）']);
+  const i = await ask('<h2>メニュー</h2>', M), a = M[i][0];
+  if (a == '縄張り手帳') {
     const l = Object.entries(PL[S.map]), got = k => S.seen[S.map + k];
     await ask(`<h2>縄張り手帳</h2><p>${l.filter(([k]) => got(k)).length}／${l.length}か所</p><div class="book" tabindex="0">${l.map(([k, p]) => got(k) ? `<div><b>${p.n}</b>${p.d}</div>` : `<div class="no"><b>${p.n}</b>まだ行っていない。</div>`).join('')}</div>`, [['とじる']], 'wide');
   }
-  if (i == 2) await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
-  if (i == 3) { Snd.set(!Snd.on); try { localStorage.setItem('lion_mute', Snd.on ? '' : '1') } catch (e) { } }
-  lock = false; if (i == 4) { save(); title() }
+  if (a == 'あそびかた') await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
+  if (a.startsWith('音：')) { Snd.set(!Snd.on); try { localStorage.setItem('lion_mute', Snd.on ? '' : '1') } catch (e) { } }
+  if (a == '広告を消す') ADSHOP();
+  lock = false; if (a.startsWith('表紙へもどる')) { save(); title() }
 };
 $('packB').onclick = pack; $('campB').onclick = camp; $('rivB').onclick = river; $('zIn').onclick = () => zoom(.7); $('zOut').onclick = () => zoom(1.43); $('zAll').onclick = () => whole();
 
@@ -286,4 +296,6 @@ $('packB').onclick = pack; $('campB').onclick = camp; $('rivB').onclick = river;
 }
 addEventListener('resize', () => { if (S && !$('game').hidden) { labels(); info() } });
 try { if (localStorage.getItem('lion_mute')) Snd.on = false } catch (e) { }
+// Android の戻るボタン。何かしているあいだは下げない。土地を選んでいたら、選びを外す
+window.appBack = () => { if (lock) return true; if (sel) { sel = null; paint(); return true } return false };
 wear(); title();

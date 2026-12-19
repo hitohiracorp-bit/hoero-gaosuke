@@ -39,10 +39,10 @@ const ICON = {
 const thing = k => RIVER[k].acc ? lion({ ...CH.me, acc: RIVER[k].acc }) : `<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const rk = k => `<em class="rk r${RIVER[k].r}">${RATE[RIVER[k].r][0]}</em>`;
 
-async function showGot(k, dup) {
+async function showGot(k, dup, seen) {
   Snd.tap(); const d = RIVER[k], own = d.acc ? RI.look == k : S.eq == 'g_' + k;
-  setTimeout(() => RIVER[k].r == 2 ? Snd.big() : Snd.win(), 700);
-  const i = await ask(`<div class="flow"><div class="got">${thing(k)}</div></div>${rk(k)}<h2>${d.n}</h2><p>${d.t}</p><p class="fact">${d.acc ? '身につけると、見た目が変わる。強さは変わらない。' : `お守り：${d.d}`}</p>${dup ? `<p>もう持っていた。かわりに、貝がらを1枚。（${RI.shell}枚）</p>` : ''}`, own ? [['とじる']] : [['身につける', , 'main'], ['しまっておく']]);
+  if (!seen) setTimeout(() => RIVER[k].r == 2 ? Snd.big() : Snd.win(), 700);
+  const i = await ask(`${ART[k] ? artSvg(k) : `<div class="flow"><div class="${seen ? '' : 'got'}">${thing(k)}</div></div>`}${rk(k)}<h2>${d.n}</h2><p>${ART[k] ? ART[k][0] + '<br>' : ''}${d.t}</p><p class="fact">${d.acc ? '身につけると、見た目が変わる。強さは変わらない。' : `お守り：${d.d}`}</p>${dup ? `<p>もう持っていた。かわりに、貝がらを1枚。（${RI.shell}枚）</p>` : ''}`, own ? [['とじる']] : [['身につける', , 'main'], ['しまっておく']]);
   if (!own && i == 0) { if (d.acc) { RI.look = k; wear() } else S.eq = 'g_' + k; saveR(); save() }
 }
 async function river() {
@@ -50,20 +50,23 @@ async function river() {
   for (; ;) {
     const free = freeLeft(), left = adLeft(), all = Object.keys(RIVER), ms = missing(), ads = AD.on && left > 0 && ms.length, act = [];
     if (ms.length && free) act.push(['free', ['今日の1回を引く', '無料', 'main']]);
-    if (ads) act.push(['ad', ['広告動画を見て1回引く', '広告をさがしています…', free ? 'sub' : 'main']]);
+    if (ads) act.push(['ad', AD.free ? ['もう1回引く', '広告なし（購入ずみ）', free ? 'sub' : 'main'] : ['広告動画を見て1回引く', '広告をさがしています…', free ? 'sub' : 'main']]);
     if (ms.length && RI.shell >= SHELL) act.push(['shell', [`貝がら${SHELL}枚と交換`, '持っていないものから、好きな1つ']]);
     act.push(['', ['もどる']]);
     const i = await ask(`<h2>川に流れ着くもの</h2><p>${ms.length ? 'のぞくと、何かが流れてくる。はずれは、ない。' : 'ぜんぶ集めた。川は、今日もきれいだ。'}</p>${note ? `<p class="note" role="status">${note}</p>` : ''}
       <div class="rates">${RATE.map(([n, p], r) => `<div><em class="rk r${r}">${n}</em><b>${p}%</b><small>${all.filter(k => RIVER[k].r == r).length}種類から1つ</small></div>`).join('')}</div>
-      <p class="rule">無料は1日1回。${AD.on ? `広告動画は、最後まで見ると1回引ける（今日はあと${left}回）。途中でとじてもよいが、そのときは引けない。` : ''}持っているものが出たら、貝がら1枚になる（いま${RI.shell}枚）。</p>
-      <h3>集めたもの ${all.length - ms.length}／${all.length}</h3><div class="things">${all.map(k => { const o = RI.own[k], on = o && (RIVER[k].acc ? RI.look == k : S.eq == 'g_' + k); return `<button data-k="${k}" ${o ? '' : 'disabled'} aria-pressed="${!!on}" class="${on ? 'on' : ''}"><i>${thing(k)}</i><span>${rk(k)}<b>${RIVER[k].n}</b>${RIVER[k].d}${o ? '' : '・まだ'}</span></button>` }).join('')}</div>`, act.map(a => a[1]), 'wide riv', d => {
+      <p class="rule">無料は1日1回。${!AD.on ? '' : AD.free ? `追加の1回は、広告なしで引ける（今日はあと${left}回）。` : `広告動画は、最後まで見ると1回引ける（今日はあと${left}回）。途中でとじてもよいが、そのときは引けない。`}持っているものが出たら、貝がら1枚になる（いま${RI.shell}枚）。</p>
+      <p class="rule">何が出るかは、のぞいた時に決まる。金色の川なら、かならず「とっておき」。ほえかたで中身は変わらない。</p>
+      <h3>図鑑 ${all.length - ms.length}／${all.length}</h3><p class="rule">${RATE.map(([n], r) => `${n} ${all.filter(k => RIVER[k].r == r && RI.own[k]).length}／${all.filter(k => RIVER[k].r == r).length}`).join('　')}。持っているものは、押すと身につく。</p><div class="things">${all.map(k => { const o = RI.own[k], on = o && (RIVER[k].acc ? RI.look == k : S.eq == 'g_' + k); return `<button data-k="${k}" ${o ? '' : 'disabled'} aria-pressed="${!!on}" class="${on ? 'on' : ''}"><i>${o ? thing(k) : goods(k)}</i><span>${rk(k)}<b>${RIVER[k].n}</b>${RIVER[k].d}${o ? '' : '・まだ'}</span></button>` }).join('')}</div>
+      ${laws()}<h3>とっておきの一枚絵</h3><div class="arts3">${Object.keys(ART).map(k => RI.own[k] ? `<button data-a="${k}" aria-label="${RIVER[k].n}の一枚絵を見る">${artSvg(k)}</button>` : `<div class="no">${goods(k)}<span>まだ見ていない</span></div>`).join('')}</div>`, act.map(a => a[1]), 'wide riv', d => {
+      d.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { Snd.tap(); const s = document.createElement('div'); s.className = 'artv'; s.innerHTML = `${artSvg(b.dataset.a)}<p>${ART[b.dataset.a][0]}</p><button class="main">とじる</button>`; d.append(s); const x = s.querySelector('button'); x.onclick = () => { s.remove(); b.focus() }; x.focus() });
       d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; if (RIVER[k].acc) { RI.look = RI.look == k ? null : k; wear() } else S.eq = S.eq == 'g_' + k ? null : 'g_' + k; saveR(); save(); Snd.tap(); const on = RIVER[k].acc ? RI.look == k : S.eq == 'g_' + k; d.querySelectorAll('[data-k]').forEach(x => { if (!RIVER[x.dataset.k].acc == !RIVER[k].acc) { x.classList.toggle('on', x == b && on); x.setAttribute('aria-pressed', x == b && on) } }) });
-      if (ads) { const b = d.querySelectorAll('.ch button')[act.findIndex(a => a[0] == 'ad')], m = b.querySelector('small'); b.disabled = true; AD.find(ok => { b.disabled = !ok; m.textContent = ok ? `今日はあと${left}回` : 'いまは広告がありません。時間をおいて、また来てください' }) }
+      if (ads && !AD.free) { const b = d.querySelectorAll('.ch button')[act.findIndex(a => a[0] == 'ad')], m = b.querySelector('small'); b.disabled = true; AD.find(ok => { b.disabled = !ok; m.textContent = ok ? `今日はあと${left}回` : 'いまは広告がありません。時間をおいて、また来てください' }) }
     });
     const a = act[i][0]; note = ''; if (!a) break;
     if (a == 'shell') { const k = ms[await ask('<h2>どれにする？</h2>', ms.map(k => [RIVER[k].n, `${RATE[RIVER[k].r][0]}・${RIVER[k].d}`]))]; RI.shell -= SHELL; RI.own[k] = 1; saveR(); await showGot(k); continue }
     if (a == 'ad') { if (!await AD.show()) { note = '最後まで見ていないので、引けなかった。回数は減っていない。'; continue } RI.ad = ADMAX - left + 1; RI.day = today() } else RI.free = today();
-    const g = drawRiver(); saveR(); await showGot(g.id, g.dup);
+    const g = drawRiver(); saveR(); await riverShow(g.id); await showGot(g.id, g.dup, true);
   }
   lock = false; save(); paint();
 }
