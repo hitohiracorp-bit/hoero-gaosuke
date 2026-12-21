@@ -12,8 +12,8 @@ const adults = () => S.mem.filter(m => grown(m) && !m.baby), cubs = () => S.mem.
 const prideN = () => 1 + S.pals.length + S.mem.filter(m => m.baby).length;
 // 名前・見た目を登場人物表（CH）へ反映。保存を読んだときと、家族が変わったときに呼ぶ
 function syncPride() {
-  if (!S.mem) Object.assign(S, { mem: [], gen: 0, look: null, old: null, mid: 0, preg: null, tJoin: -2, tMate: 0, tRival: 0, tHeir: -9, born: 0 });
-  CH.me = { ...ME0, ...(S.look || {}), n: S.name }; wear(); if (S.old) CH.old = { ...ME0, ...S.old, sk: 'stun', join: '先代のボス。ひと吠えで、まわりを止める。' };
+  if (!S.mem) Object.assign(S, { mem: [], gen: 0, look: null, old: null, mid: 0, preg: null, tJoin: -2, tMate: 0, tRival: 0, tHeir: -9, born: 0 }); lifeInit(S);
+  CH.me = { ...ME0, ...(S.look || {}), n: S.name }; lifeLook(); wear(); if (S.old) CH.old = { ...ME0, ...S.old, sk: 'stun', join: '先代のボス。ひと吠えで、まわりを止める。' };
   for (const m of S.mem) CH[m.id] = { n: m.n, fur: m.fur, mane: m.baby ? null : m.mane, mane2: m.mane2, sp: m.sp, c: '#e8d39a', sk: m.sk, join: m.join, small: m.baby };
   CH.kF = { ...KF0, n: ['父', '祖父', 'ひいじいさん'][S.gen] + '・ガオゾウ' };
 }
@@ -35,17 +35,17 @@ function growUp() { const l = cubs().filter(grown); for (const m of l) { m.baby 
 const heirs = () => S.gen < MAXGEN ? adults().filter(m => m.ma && m.g == S.gen) : [];
 // 代替わり。レベルと特技は受けつぎ、性格のぶん強くなる。先代は仲間に残る
 function succeed(id) {
-  const prev = { n: S.name, fur: CH.me.fur, mane: CH.me.mane, mane2: CH.me.mane2, sp: CH.me.sp }, m = S.mem.find(x => x.id == id), k = KINDS[m.kind]; dropMem(id);
-  S.old = prev; S.name = m.n; S.look = { fur: m.fur, mane: m.mane, mane2: m.mane2, sp: 14 }; S.gen++; S.tHeir = S.tMate = S.tRival = S.claims; S.tJoin = S.claims - 2; S.preg = null;
+  const prev = { n: S.name, fur: CH.me.fur, mane: CH.me.mane, mane2: CH.me.mane2, sp: CH.me.sp, mn: CH.me.mn }, m = S.mem.find(x => x.id == id), k = KINDS[m.kind]; dropMem(id);
+  S.old = prev; S.name = m.n; S.look = { fur: m.fur, mane: m.mane, mane2: m.mane2, sp: 14 }; S.gen++; S.bossAt = m.born; S.mane = Math.min(60, 12 + (S.claims - m.born) * 5); raise(S, 'bond', -8); S.was = null; S.tHeir = S.tMate = S.tRival = S.claims; S.tJoin = S.claims - 2; S.preg = null;
   for (const x in k[2]) S.add[x] = (S.add[x] || 0) + k[2][x]; if (!S.pals.includes('old')) S.pals.splice(1, 0, 'old'); syncPride(); return k;
 }
 // 次に起きること。1回の縄張り争いのあとに1つまで
 function nextPride() {
   const c = S.claims; if (S.preg && c >= S.preg.due) return 'birth'; if (cubs().some(grown)) return 'grow';
-  if (heirs().length && c - S.tHeir >= 5) return 'heir'; if (c >= 7 && c - S.tRival >= 7 && adults().length) return 'rival';
+  if (heirs().length && c - S.tHeir >= 5) return 'heir'; if (c >= 7 && c - S.tRival >= (S.mane >= 60 ? 9 : 7) && adults().length) return 'rival';
   if (c >= 5 && c - (S.tPoach || -2) >= 7) return 'poach';
   if (!S.preg && c >= 3 && c - S.tMate >= (S.gen ? 2 : 3) && S.mem.length < MAXMEM - 3 && cubs().length < 3 && heirs().length < 3 && mates().length) return 'mate';
-  if (c >= 2 && c - S.tJoin >= 5 && S.mem.length < MAXMEM) return 'join'; return null;
+  if (c >= 2 && c - S.tJoin >= (S.mane >= 60 ? 4 : 5) && S.mem.length < MAXMEM) return 'join'; return null;
 }
 
 // ---- ここから会話
@@ -59,24 +59,24 @@ const PE = {
     S.tJoin = S.claims; const o = makeJoin(), f = o.s == 'f'; CH.cand = { ...o, n: f ? '放浪のメス' : '放浪のオス' }; Snd.scene('camp');
     const i = await talk([...pick(JOINS[o.s]).map(t => ['cand', , t]), ['saba', , '群れに入りたいって。どうする？']], [['ようこそ', '仲間がふえる', 'main'], ['ことわる', '肉を分けて見送る。体力 ＋8']]);
     if (i) { S.add.hp = (S.add.hp || 0) + 8; return talk([['cand', , 'そう。じゃあ、肉だけもらっていく。……いい群れだね。']]) }
-    const m = addMem(o); Snd.win(); await ask(lion(CH[m.id]) + `<h2>${m.n}が群れに入った</h2><p>${m.join}</p><p class="fact">群れは${prideN()}頭。おとながふえるほど、ボスの体力が少し上がる。<br>本物の群れのメスは、だいたい親子や姉妹。よそ者が入れるのは、めずらしい。</p>`);
+    const m = addMem(o); raise(S, 'bond', 3); Snd.win(); await ask(lion(CH[m.id]) + `<h2>${m.n}が群れに入った</h2><p>${m.join}</p><p class="fact">群れは${prideN()}頭。おとながふえるほど、ボスの体力が少し上がる。<br>本物の群れのメスは、だいたい親子や姉妹。よそ者が入れるのは、めずらしい。</p>`);
   },
   async mate() {
     const l = mates(), m = l[Math.floor(Math.random() * l.length)]; S.tMate = S.claims; Snd.scene('camp');
     const i = await talk([[m.id, , pick(['ねえ。しばらく、ふたりで出かけない？', '今日は、狩りに行かない。……となり、あいてる？'])], [m.id, , pick(['みんなには「見回り」って言っておいた。', '群れのことは、だれかがやってくれるよ。'])]], [['ふたりで出かける', , 'main'], ['いまは縄張りが大事', '力 ＋1']]);
     if (i) { S.add.atk = (S.add.atk || 0) + 1; return talk([[m.id, , '……そう。じゃあ、ひとりで見回ってくる。']]) }
-    const k = S.gen + m.id, again = (S.pairs = S.pairs || []).includes(k); S.pairs.push(k); const dad = mySex() == 'm' ? CH.me : CH[m.id]; S.preg = { due: S.claims + BIRTH, ma: mySex() == 'm' ? m.id : 'me', mom: mySex() == 'm' ? m.n : S.name, fur: CH[m.id].fur, mane: [dad.mane, dad.mane2] }; Snd.win();
+    const k = S.gen + m.id, again = (S.pairs = S.pairs || []).includes(k); S.pairs.push(k); const dad = mySex() == 'm' ? CH.me : CH[m.id]; S.preg = { due: S.claims + BIRTH, ma: mySex() == 'm' ? m.id : 'me', mom: mySex() == 'm' ? m.n : S.name, fur: CH[m.id].fur, mane: [dad.mane0 || dad.mane, dad.mane20 || dad.mane2] }; raise(S, 'bond', 4); Snd.win();
     await ask(`<div class="duo">${lion(CH.me)}${lion(CH[m.id])}</div><h2>${esc(S.name)}と${m.n}は、${again ? 'またふたりで出かけた' : 'つがいになった'}</h2><p>4日ほど、ふたりは群れに帰ってこなかった。帰ってきたとき、どちらも腹をすかせていた。</p><p class="fact">本物のつがいも数日のあいだ離れず、狩りもほとんどしない。子は、おなかの中で110日ほど育つ。</p>`);
   },
   async birth() {
-    const mom = S.preg.mom, l = giveBirth(); Snd.big(); Snd.scene('camp');
+    const mom = S.preg.mom, l = giveBirth(); raise(S, 'bond', 5); Snd.big(); Snd.scene('camp');
     await ask(`<div class="cubs">${l.map(m => face(m, 'nya')).join('')}</div><h2>子どもが${l.length}頭生まれた</h2><p>${esc(mom)}が、しげみの奥から連れてきた。全員、ボスのしっぽをかんでいる。<br>守るものがふえて、体力 ＋8。</p><p class="fact">母ライオンは、生まれた子を6週間ほど隠して育てる。子どもは、縄張りを${GROW}か所ふやすころに大きくなる。</p>`);
   },
   async grow() {
     const l = growUp(), sons = l.filter(m => m.s == 'm'); Snd.win();
     await ask(`<div class="cubs">${l.map(m => face(m)).join('')}</div><h2>子どもたちが大きくなった</h2><p>連れて歩ける仲間になった。「群れ」で選べる。</p><p class="fact">${l.map(m => `${m.n}：${KINDS[m.kind][0]}。${SK[m.sk]}`).join('<br>')}</p>`);
     if (sons.length) {
-      const n = sons.map(m => m.n).join('と'), i = await talk([['saba', , `${n}、もう3歳だよ。オスは、外へ出すころ。`], ['me', , '（おれが追い出されたのも、3歳だった）'.replace('おれ', S.gen ? '先代' : 'おれ')]], [['うちに残れ', '仲間として残る', 'main'], ['旅に出す', '力 ＋2。いつか、どこかの王になる']]);
+      const n = sons.map(m => m.n).join('と'), i = await talk([['saba', , `${n}、もうすぐ3歳だよ。オスは、外へ出すころ。`], ['me', , '（おれが追い出されたのも、3歳だった）'.replace('おれ', S.gen ? '先代' : 'おれ')]], [['うちに残れ', '仲間として残る', 'main'], ['旅に出す', '力 ＋2。いつか、どこかの王になる']]);
       if (i) { for (const m of sons) { dropMem(m.id); CH[m.id] = { ...CH[m.id] } } S.add.atk = (S.add.atk || 0) + 2; await talk([[sons[0].id, , '朝ごはんは？'], ['me', , '……食べてから行け。']]) } else await talk([[sons[0].id, , 'いいの？　……朝ごはんも？']]);
     }
   },
@@ -106,8 +106,8 @@ const PE = {
     Snd.scene('boss'); const i = await talk([['saba', , '起きて。知らないオスが3頭、うちの昼寝場所に来てる。'], ['ch', , 'ここのボスは、だいぶ寝ぼけた顔だな。きょうから、おれの群れだ。']], [['受けて立つ', '負けると、ボスの座があぶない', 'main'], ['肉をやって帰ってもらう', '体力 −6']]);
     if (i) { S.add.hp = (S.add.hp || 0) - 6; return talk([['ch', , '話の分かるボスだ。……また来る。'], ['saba', , '来なくていいよ。']]) }
     const id = pick(ids().filter(mine)), o = fieldOpt(id, 'king'); o.by = 'ch'; o.lv = Math.max(1, lvOf(id)); o.hard *= .9; o.quest = null; const r = await playField(o, hooks(id, { tip: '群れを守れ！' })); S.time += r.sec; Snd.scene('map');
-    if (r.res == 'win') { S.add.atk = (S.add.atk || 0) + 1; S.kept = (S.kept || 0) + 1; return talk([['ch', , 'ボスは、起きていたか……。', 'lose'], ['saba', , 'おつかれさま。みんな、見てたよ。力 ＋1だね。']]) }
-    const l = heirs(); if (l.length) { await talk([['ch', , '口ほどにもない。きょうから、ここは……'], [l[0].id, , '待て。'], ['saba', , `子どもたちが立ち上がったよ。${S.name}、ここは、まかせよう。`]]); return PE.crown(l, 1) }
+    if (r.res == 'win') { S.add.atk = (S.add.atk || 0) + 1; S.kept = (S.kept || 0) + 1; raise(S, 'mane', 4); return talk([['ch', , 'ボスは、起きていたか……。', 'lose'], ['saba', , 'おつかれさま。みんな、見てたよ。力 ＋1だね。']]) }
+    raise(S, 'mane', -6); raise(S, 'bond', -5); const l = heirs(); if (l.length) { await talk([['ch', , '口ほどにもない。きょうから、ここは……'], [l[0].id, , '待て。'], ['saba', , `子どもたちが立ち上がったよ。${S.name}、ここは、まかせよう。`]]); return PE.crown(l, 1) }
     const g = adults().filter(m => !m.ma).pop(); if (!g) return talk([['ch', , '……なんだ、この群れ。昼寝しかしてないぞ。帰る。'], ['saba', , '勝ったみたいなものだね。']]);
     dropMem(g.id); await talk([['ch', , '今日のところは、これで引きあげてやる。'], [g.id, , 'ごめんね。あっちの声のほうが、大きかったから。'], ['saba', , `${g.n}、行っちゃった。……次は、起きていようね。`]]);
   }

@@ -6,7 +6,7 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), rgb = (a, al = 1) 
 const LIGHT = [255, 240, 214], DARK = [38, 20, 10];
 
 function furFace(c, st) {
-  const key = c.n + st + c.fur + c.mane + (c.small ? 'c' : ''); if (furCache[key]) return furCache[key];
+  const key = c.n + st + c.fur + c.mane + (c.small ? 'c' : '') + (c.mn ?? ''); if (furCache[key]) return furCache[key];
   const PX = 470, K = PX / 224, cv = document.createElement('canvas'); cv.width = cv.height = PX;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(K, K); g.translate(12, 12); g.lineCap = 'round'; g.lineJoin = 'round';
   let seed = 7; for (const ch of c.n) seed = (seed * 31 + ch.charCodeAt()) >>> 0;
@@ -27,6 +27,7 @@ function furFace(c, st) {
 
   // ---- たてがみ（外から内へ重ねる。下ほど長く垂れ、左上から光が当たる）
   const puff = { hold: 1.1, roar: 1.06, lose: .9, pounce: .97 }[st] || 1;
+  const mn = c.mn ?? 1, ml = .34 + .66 * mn; // たてがみの伸びぐあい（0〜1）
   const maneRing = (n, r0, r1, l0, l1, a0, a1, tone) => {
     const m1 = hex(c.mane), m2 = hex(c.mane2);
     for (let i = 0; i < n; i++) {
@@ -34,10 +35,10 @@ function furFace(c, st) {
       const lit = .5 + .5 * Math.cos(th + 2.3), lock = Math.sin(th * 23 + r * .12) * .5 + .5;
       let col = mix(m2, m1, Math.min(1, Math.max(0, tone + lock * .45 - q * .25 + rr(-.15, .15)))); col = mix(col, DARK, (1 - lit) * .38 + (1 - lock) * .2); col = mix(col, LIGHT, lit * lock * rr(0, .3));
       const a = th + Math.sin(th * 9 + c.sp) * .22 + rr(-.16, .16) + (Math.PI / 2 - th) * dn * .12;
-      hair(x, y, a, rr(l0, l1) * puff * (1 + dn * .18), rr(1.5, 3.4), col, rr(.75, 1), rr(-.35, .35));
+      hair(x, y, a, rr(l0, l1) * ml * puff * (1 + dn * .18 * mn), rr(1.5, 3.4), col, rr(.75, 1), rr(-.35, .35));
     }
   };
-  if (c.mane) { blob(100, 102, 96 * puff, 98 * puff, mix(hex(c.mane2), DARK, .45), 1); blob(100, 102, 80, 84, mix(hex(c.mane2), DARK, .45), 1); maneRing(1500, 48, 66, 26, 42, -Math.PI, Math.PI, .05); maneRing(1300, 38, 56, 24, 38, -Math.PI, Math.PI, .4) }
+  if (c.mane) { blob(100, 102, (64 + 32 * mn) * puff, (70 + 28 * mn) * puff, mix(hex(c.mane2), DARK, .45), 1); blob(100, 102, 62 + 18 * mn, 68 + 16 * mn, mix(hex(c.mane2), DARK, .45), 1); maneRing(1500, 46 + 2 * mn, 54 + 12 * mn, 26, 42, -Math.PI, Math.PI, .05); maneRing(1300, 38, 56, 24, 38, -Math.PI, Math.PI, .4) }
   else { // たてがみのないメスは、首と肩
     const nk = mix(fur, DARK, .28); g.fillStyle = rgb(nk); g.beginPath(); g.moveTo(58, 118); g.bezierCurveTo(52, 160, 34, 186, 22, 212); g.lineTo(178, 212); g.bezierCurveTo(166, 186, 148, 160, 142, 118); g.fill(); blob(100, 178, 34, 46, LIGHT, .5); blob(100, 160, 50, 24, DARK, .5);
     for (let i = 0; i < 1500; i++) { const y = rr(135, 211), w = 40 + (y - 135) * .5, x = 100 + rr(-w, w), d = Math.abs(x - 100) / w; hair(x, y, Math.PI / 2 + (x - 100) * .008 + rr(-.2, .2), rr(6, 12), 1, mix(mix(fur, LIGHT, (1 - d) * .55), DARK, d * .35 + rr(0, .22)), .7) }
@@ -80,7 +81,7 @@ function furFace(c, st) {
   }
   if (c.mane) { // 顔のふちに、たてがみがかぶさる
     maneRing(520, 43, 50, 16, 30, -Math.PI * .97, -Math.PI * .03, .62);
-    both(s => { const m1 = hex(c.mane), m2 = hex(c.mane2); for (let i = 0; i < 330; i++) { const y = rr(78, jaw - 6), q = (y - 78) / 88, x = 100 + s * (49 - q * q * 20 + rr(-2, 4)); hair(x, y, s > 0 ? rr(.25, 1.1) : Math.PI - rr(.25, 1.1), rr(14, 27), rr(1.2, 2.5), mix(mix(m2, m1, rr(.15, 1)), s > 0 ? DARK : LIGHT, rr(0, s > 0 ? .4 : .22)), .9, rr(-.3, .3)) } });
+    both(s => { const m1 = hex(c.mane), m2 = hex(c.mane2); for (let i = 0; i < 330; i++) { const y = rr(78, jaw - 6), q = (y - 78) / 88, x = 100 + s * (49 - q * q * 20 + rr(-2, 4)); hair(x, y, s > 0 ? rr(.25, 1.1) : Math.PI - rr(.25, 1.1), rr(14, 27) * (.5 + .5 * mn), rr(1.2, 2.5), mix(mix(m2, m1, rr(.15, 1)), s > 0 ? DARK : LIGHT, rr(0, s > 0 ? .4 : .22)), .9, rr(-.3, .3)) } });
   }
 
   // ---- 目：琥珀色の虹彩、丸いひとみ、黒いふち、目がしらの黒い筋

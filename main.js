@@ -86,7 +86,7 @@ function paint() {
     p.setAttribute('aria-label', `${pl(id).n} ${mine(id) ? '自分の縄張り' : CH[S.reg[id]].n + 'の縄張り'}`);
   }
   for (const c of ['.sel', '.sel2']) $('map').querySelector(c).setAttribute('d', sel ? MAPS[S.map].nodes[sel].d : '');
-  labels(); hud(); info();
+  labels(); hud(); clock(); info();
 }
 
 // ---- 上の帯と、右（下）のらん
@@ -94,7 +94,7 @@ function hud() {
   const n = ownN(), a = ids().length;
   $('hFace').innerHTML = lion(CH.me); $('hName').textContent = S.name; $('hLv').textContent = 'Lv' + S.lv; $('hXp').style.width = S.xp / needXp(S.lv) * 100 + '%'; $('hXpT').textContent = `つぎまで ${needXp(S.lv) - S.xp}`;
   $('hGoal').textContent = `${S.map == 'af' ? 'アフリカ大陸' : PL.af[S.home].n} ${n}／${a}`; $('hBar').style.width = n / a * 100 + '%';
-  $('packB').textContent = `群れ ${prideN()}頭`; $('campB').classList.toggle('dot', hasCamp()); $('rivB').classList.toggle('dot', freeLeft() && missing().length > 0);
+  $('packB').textContent = `群れ ${prideN()}頭`; $('campB').classList.toggle('dot', hasCamp() || careOK(S)); $('rivB').classList.toggle('dot', freeLeft() && missing().length > 0);
 }
 // 見こみ。敵とのレベル差で5段階
 const chance = id => { const d = S.lv - lvOf(id) - (isHome(id) ? 1 : 0) + S.claims * .12; return d >= 4 ? ['余裕', 5] : d >= 2 ? ['有利', 4] : d >= -.5 ? ['互角', 3] : d >= -2 ? ['きびしい', 2] : ['無謀', 1] };
@@ -103,6 +103,7 @@ function advice() {
   const tg = targets(), k = tg.find(i => isHome(i));
   if (!S.claims) return '白いふちの土地が、となりの縄張り。奥にいる親分を追いだせば、こっちのもの。';
   if (hasCamp()) return 'ちょっと昼寝しない？ 話したいことがあるの。';
+  if (careOK(S) && S.claims < 4) return '昼寝のあいだに、からだを育てられるよ。力でも、たてがみでも。';
   if (S.ko > 1) return 'まともに受けないで、赤い印が出たら横へとびかかるの。';
   if (k && canEnter(k)) return `${pl(k).n}に、${CH[S.reg[k]].n}がいる。勝てば、残りの縄張りもまとめて手に入るよ。`;
   if (k) return `${CH[S.reg[k]].n}のところへ行くには、手下の縄張りをあと${needFor(S.reg[k])}か所。`;
@@ -124,7 +125,7 @@ function info() {
     const h = isHome(sel), can = canEnter(sel), c = h ? CH[k] : CH.b;
     e.innerHTML = back + `<div class="hd">${lion(c)}<div><h2>${p.n}</h2><span>${h ? CH[k].n + 'の本拠地' : CH[k].n + 'の手下'}・${BIO[p.b].n}</span></div></div>
       <div class="nums"><div>相手<b>Lv${lvOf(sel)}</b></div><div>あなた<b>Lv${S.lv}</b></div><div>見こみ<b>${near(sel) ? chance(sel)[0] : '遠い'}</b></div></div>
-      <button class="main" id="cA" ${can ? '' : 'disabled'}>${!near(sel) ? 'となりまで広げると行ける' : !can ? `手下の縄張りを、あと${needFor(k)}か所` : h ? '王にいどむ' : '縄張り争いをしかける'}</button><p class="mt">${p.d}</p>`;
+      <button class="main" id="cA" ${can ? '' : 'disabled'}>${!near(sel) ? 'となりまで広げると行ける' : !can ? `手下の縄張りを、あと${needFor(k)}か所` : h ? '王にいどむ' : '縄張り争いをしかける'}<small>いまは${SLOTS[S.slot].n}。${SLOTS[S.slot].d}</small></button><p class="mt">${p.d}</p>`;
     $('cA').onclick = () => attack(sel);
   }
   $('bk').onclick = () => { if (lock) return; sel = null; Snd.tap(); paint() };
@@ -141,7 +142,7 @@ const hooks = (id, more) => ({
   name: pl(id).n, ...more,
   shine() { const c = Math.random() < .34 && giveCharm(); if (c) return { t: 'お守り！', say: `${CHARMS[c].n}を拾った`, up: 0 }; const n = 4 + lvOf(id) * 3; return { t: `経験 ＋${n}`, up: gainXp(n) } },
   async quest(q) {
-    S.helped[S.map + id] = 1; S.quests = (S.quests || 0) + 1; const c = S.quests % 2 && giveCharm(), hp = c ? 0 : 12, at = c ? 0 : 1; S.add.hp = (S.add.hp || 0) + hp; S.add.atk = (S.add.atk || 0) + at; Snd.win();
+    S.helped[S.map + id] = 1; S.quests = (S.quests || 0) + 1; raise(S, 'bond', 2); const c = S.quests % 2 && giveCharm(), hp = c ? 0 : 12, at = c ? 0 : 1; S.add.hp = (S.add.hp || 0) + hp; S.add.atk = (S.add.atk || 0) + at; Snd.win();
     await talk([[q.who, q.n, q.ok], ['saba', , c ? `お礼に「${CHARMS[c].n}」をもらったね。${CHARMS[c].d}。付けかえは「群れ」で。` : `お礼に木の実をもらったね。体力 ＋${hp}、力 ＋${at}。`]]); save();
   }
 });
@@ -153,22 +154,22 @@ async function growth() {
 }
 async function walk(id) {
   if (lock) return; lock = true; Snd.init(); const r = await playField(fieldOpt(id, 'walk'), hooks(id)); S.time += r.sec; Snd.scene('map');
-  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } await growth(); await ADBREAK(); lock = false; save(); paint();
+  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } pass(); await growth(); await ADBREAK(); lock = false; save(); paint();
 }
 async function attack(id) {
   if (lock || !canEnter(id)) return; lock = true; Snd.init(); const king = isHome(id), k = S.reg[id], p = pl(id);
   if (king) { Snd.scene('boss'); const i = await talk([...CH[k].say.map(t => [k, , t]), ['me', , '（なんて言おう）']], [['ここは、もらう', 'はじめから のど満タン'], ['昼寝の場所をゆずってほしい', 'はじめの体力 ＋15%']]); S.mood = i } else S.mood = -1;
   const opt = fieldOpt(id, king ? 'king' : 'land'); opt.hard *= Math.max(.6, 1 - .1 * S.ko); opt.mood = S.mood;
   const r = await playField(opt, hooks(id, { first: !S.claims, tip: S.claims == 1 ? 'ほえるは長押し。黄色の輪で放すと、いちばん強い' : S.claims == 3 ? 'シマウマやヌーをつかまえると、肉で体力がもどる' : '' })); S.time += r.sec;
-  if (r.res == 'win') {
-    S.ko = 0; const w = claim(id); gainXp(5 + 2 * lvOf(id)); Snd.scene('map'); save(); paint();
+  pass(); if (r.res == 'win') {
+    S.ko = 0; raise(S, 'mane', king ? 3 : 1); const w = claim(id); if (w.king) raise(S, 'bond', 3); syncPride(); gainXp(5 + 2 * lvOf(id)); Snd.scene('map'); save(); paint();
     if (w.king) {
       const c = CH[w.king]; await talk([[w.king, , c.out, 'lose'], [w.king, , `${c.join}……ということで、ついていく。`]], [['よろしく', , 'main']]);
-      await ask(lion(c) + `<h2>${c.n}が仲間になった</h2><p>${c.join}</p>${w.extra.length ? `<p class="fact">${w.extra.map(i => pl(i).n).join('、')}も、あなたの縄張りになった。</p>` : ''}${S.party.includes(w.king) ? '' : '<p>連れて歩く2頭は「群れ」で選べる。</p>'}`);
+      await ask(lion(c) + `<h2>${c.n}が仲間になった</h2><p>${c.join}</p>${w.extra.length ? `<p class="fact">${w.extra.map(i => pl(i).n).join('、')}も、あなたの縄張りになった。</p>` : ''}${S.party.includes(w.king) ? '' : '<p>連れて歩く2頭は「群れ」で選べる。</p>'}${unified() ? '' : seasonLine()}`);
       if (S.map == 'af') { const n = Object.values(S.king).filter(x => x.beat).length; if (RUMOR[n - 1]) await talk(RUMOR[n - 1].map(x => S.gen && x[0] == 'me' ? ['old', ...x.slice(1)] : x)) }
-    } else await ask(`<h2>${p.n}を縄張りにした</h2><p class="fact">${p.d}</p>`);
+    } else await ask(`<h2>${p.n}を縄張りにした</h2><p class="fact">${p.d}</p>${seasonLine()}`);
     await growth(); if (!unified()) await prideEvent();
-  } else { S.ko++; S.lost = (S.lost || 0) + 1; Snd.scene('map'); if (r.res == 'lose') await talk([['saba', , S.ko == 1 ? 'おかえり。生きて帰ったなら、負けじゃないよ。経験は残ってるしね。' : '相手も疲れてるみたい。次は、さっきより弱ってるはず。']], [['もう一度考える', , 'main']]); else toast([['bad', 'しっぽを巻いて帰った。']]) }
+  } else { S.ko++; S.lost = (S.lost || 0) + 1; if (r.res == 'lose') { raise(S, 'mane', -3); raise(S, 'bond', -1); syncPride() } Snd.scene('map'); if (r.res == 'lose') await talk([['saba', , S.ko == 1 ? 'おかえり。生きて帰ったなら、負けじゃないよ。経験は残ってるしね。' : '相手も疲れてるみたい。次は、さっきより弱ってるはず。']], [['もう一度考える', , 'main']]); else toast([['bad', 'しっぽを巻いて帰った。']]) }
   sel = null; await growth(); save(); paint(); if (!unified()) await ADBREAK(); lock = false; if (unified()) finish();
 }
 
@@ -176,10 +177,10 @@ async function attack(id) {
 const hasCamp = () => S.campAt < CAMPS.length && S.claims >= S.campAt * 2 + 1;
 async function camp() {
   if (lock) return; lock = true; Snd.init(); Snd.scene('camp');
-  if (!hasCamp()) { const w = pick(S.pals); await talk([[w, , w == 'saba' ? pick(['……すう。', 'もう寝たよ。', 'ライオンは1日20時間寝るんだって。まだ12時間残ってる。']) : `${pick(['……むにゃ。', '昼寝はいい。', '日かげを、半分ゆずる。'])}`]], [['いっしょに寝る', , 'main']]) }
+  if (!hasCamp()) await rest();
   else {
     const c = CAMPS[S.campAt++], i = await talk(c.t.map(t => [c.w, , t]), c.c.map(x => [x[0], x[1]])), [, , g, say] = c.c[i]; for (const k of ['hp', 'atk']) if (g[k]) S.add[k] = (S.add[k] || 0) + g[k]; if (g.xp) gainXp(needXp(S.lv) * g.xp);
-    Snd.win(); await talk([[c.w, , say]], [['目をとじる', , 'main']]); await growth();
+    Snd.win(); raise(S, 'bond', 3); await talk([[c.w, , say]], [['目をとじる', , 'main']]); pass(); await growth();
   }
   Snd.scene('map'); lock = false; save(); paint();
 }
@@ -226,11 +227,11 @@ async function finish() {
     const o = fieldOpt(S.home, 'final'); o.hard *= Math.max(.6, 1 - .1 * S.ko); const r = await playField(o, hooks(S.home)); S.time += r.sec; if (r.res == 'win') break;
     S.ko++; S.lost = (S.lost || 0) + 1; save(); await talk([['kF', , '声が小さい。もう一度だ。']], [['もう一度', , 'main']]); await growth();
   }
-  S.ko = 0; Snd.scene('camp'); await talk([['kF', , S.gen ? '……いい声だ。みんなで、飯にするか。' : CH.kF.out], ['me', , '……朝ごはんは？'], ['kF', , S.gen ? '……うちの家系は、そればっかりだな。' : '冷めた。3年前に。']], [['食べる', , 'main']]);
+  S.ko = 0; Snd.scene('camp'); await talk([['kF', , S.gen ? '……いい声だ。みんなで、飯にするか。' : CH.kF.out], ['me', , '……朝ごはんは？'], ['kF', , S.gen ? '……うちの家系は、そればっかりだな。' : `冷めた。${Math.max(3, Math.round(S.claims / 2))}年前に。`]], [['食べる', , 'main']]);
   const m = Math.round(S.time / 60), l = S.lost || 0, rk = l == 0 ? ['太陽にとどく声', '一度も負けなかった。昼寝も、だれにもじゃまされない。'] : l <= 4 ? ['ちゃんとした百獣の王', '王と名乗って、笑われない。'] : l <= 12 ? ['転んでも王', '負けた数だけ、起き上がった。'] : ['あきらめない大王', '大陸でいちばん負けて、いちばん最後に立っていた。'];
   $('scr').innerHTML = `<div class="title">${scene('sv')}<div class="hero">${lion(CH.me, 'roar')}</div><h1 class="s">アフリカ統一</h1><p>${esc(S.name)}は、大陸じゅうに聞こえる声でほえた。<br>そして、20時間寝た。</p><div class="go"><button class="main" id="res">成績を見る</button></div></div>`;
   $('res').onclick = async () => {
-    await ask(`<h2>${rk[0]}</h2><p>${rk[1]}</p><div class="st"><div>レベル<b>${S.lv}</b></div><div>野原にいた時間<b>${m}分</b></div><div>追い返された<b>${l}回</b></div><div>助けた動物<b>${S.quests || 0}頭</b></div><div>群れ<b>${prideN()}頭</b></div><div>ボス<b>${S.gen + 1}代目</b></div><div>生まれた子<b>${S.born}頭</b></div><div>追い払った密猟団<b>${S.poach || 0}組</b></div><div>ニャー<b>${S.nya}回</b></div></div><p class="fact">本物のライオンの縄張りは小さくなり続けていて、昔の1割もないとされる。野生の数は2万頭あまりと見積もられている。</p>`, [['表紙へもどる']]);
+    await ask(`<h2>${rk[0]}</h2><p>${rk[1]}</p><div class="st"><div>レベル<b>${S.lv}</b></div><div>風格<b>${rankOf(dignity(S))}</b></div><div>旅した年月<b>${Math.round(S.claims / 2)}年</b></div><div>野原にいた時間<b>${m}分</b></div><div>追い返された<b>${l}回</b></div><div>助けた動物<b>${S.quests || 0}頭</b></div><div>群れ<b>${prideN()}頭</b></div><div>ボス<b>${S.gen + 1}代目</b></div><div>生まれた子<b>${S.born}頭</b></div><div>追い払った密猟団<b>${S.poach || 0}組</b></div><div>ニャー<b>${S.nya}回</b></div></div><p class="fact">本物のライオンの縄張りは小さくなり続けていて、昔の1割もないとされる。野生の数は2万頭あまりと見積もられている。</p>`, [['表紙へもどる']]);
     await ADBREAK(); wipe(); title();
   };
   lock = false;
@@ -239,7 +240,7 @@ async function finish() {
 // ---- 表紙・国えらび・メニュー
 function title() {
   $('game').hidden = true; Snd.scene('map'); const d = load();
-  $('scr').innerHTML = `<div class="title">${scene('sv')}<div class="hero">${lion(CH.me, 'roar')}</div><h1>ほえろ！<br>ガオスケ</h1><p>〜アフリカ統一〜<br>追い出された1頭が、国へ、大陸へ。</p><div class="go">${d ? `<button class="main" id="cont">つづきから（Lv${d.lv}）</button><button class="sub" id="new">はじめから</button>` : '<button class="main" id="new">はじめる</button>'}<a href="privacy.html" target="_blank" rel="noopener">プライバシーと広告について</a></div></div>`;
+  $('scr').innerHTML = `<div class="title">${scene('sv')}<div class="hero">${lion({ ...CH.me, mn: 1 }, 'roar')}</div><h1>ほえろ！<br>ガオスケ</h1><p>〜アフリカ統一〜<br>追い出された1頭が、国へ、大陸へ。</p><div class="go">${d ? `<button class="main" id="cont">つづきから（Lv${d.lv}）</button><button class="sub" id="new">はじめから</button>` : '<button class="main" id="new">はじめる</button>'}<a href="privacy.html" target="_blank" rel="noopener">プライバシーと広告について</a></div></div>`;
   if (d) $('cont').onclick = () => { Snd.init(); Snd.roar(); setS(d); syncPride(); play() };
   $('new').onclick = async () => {
     Snd.init(); Snd.roar();
@@ -264,12 +265,12 @@ $('menuB').onclick = async () => {
     const l = Object.entries(PL[S.map]), got = k => S.seen[S.map + k];
     await ask(`<h2>縄張り手帳</h2><p>${l.filter(([k]) => got(k)).length}／${l.length}か所</p><div class="book" tabindex="0">${l.map(([k, p]) => got(k) ? `<div><b>${p.n}</b>${p.d}</div>` : `<div class="no"><b>${p.n}</b>まだ行っていない。</div>`).join('')}</div>`, [['とじる']], 'wide');
   }
-  if (a == 'あそびかた') await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
+  if (a == 'あそびかた') await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>時間。</b>行動すると、朝・昼・夕方・夜と進む。縄張りを1つ取ると、半年たつ。負けても年はとらない。</p><p><b>からだづくり。</b>昼寝のとき、半年に1回、力・体・足・声・たてがみ・きずなのどれかを育てられる。「ボス」で見られる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
   if (a.startsWith('音：')) { Snd.set(!Snd.on); try { localStorage.setItem('lion_mute', Snd.on ? '' : '1') } catch (e) { } }
   if (a == '広告を消す') ADSHOP();
   lock = false; if (a.startsWith('表紙へもどる')) { save(); title() }
 };
-$('packB').onclick = pack; $('campB').onclick = camp; $('rivB').onclick = river; $('zIn').onclick = () => zoom(.7); $('zOut').onclick = () => zoom(1.43); $('zAll').onclick = () => whole();
+$('packB').onclick = pack; $('bossB2').onclick = $('when').onclick = boss; $('campB').onclick = camp; $('rivB').onclick = river; $('zIn').onclick = () => zoom(.7); $('zOut').onclick = () => zoom(1.43); $('zAll').onclick = () => whole();
 
 // ---- 地図の指の操作（1本で動かす、2本で拡大、動かさずはなすと選ぶ）
 {

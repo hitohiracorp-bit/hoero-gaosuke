@@ -6,11 +6,11 @@ const FW = 1500, FH = 1700;
 
 // 主人公の強さ。P は保存データ（lv, tr, add, eq）
 function heroStat(P) {
-  const fam = 1 + Math.min(.15, .015 * (P.mem || []).filter(m => !m.baby).length), t = k => P.tr[k] || 0, e = P.eq ? CHARMS[P.eq].e : {}, L = P.lv;
+  const fam = 1 + Math.min(.15, .015 * (P.mem || []).filter(m => !m.baby).length), t = k => P.tr[k] || 0, e = P.eq ? CHARMS[P.eq].e : {}, L = P.lv, M = lifeMod(P), z = M.e;
   return {
-    mx: Math.round((64 + 13 * L + (P.add.hp || 0) + (e.hp || 0)) * (1 + .15 * t('skin')) * fam), atk: (10 + 2.5 * L + (P.add.atk || 0) + (e.atk || 0)) * (1 + .12 * t('power')),
-    spd: 205 * (1 + .08 * t('legs') + (e.spd || 0) + (P.add.spd || 0)), voice: 1 + .2 * t('voice') + (e.voice || 0) + (P.add.voice || 0), dcd: 1.05 * (1 - .25 * t('leap')), gain: 1 + .3 * t('throat') + (e.gain || 0),
-    eat: 1 + .5 * t('eat') + (e.eat || 0), pals: 1 + .25 * t('pals'), guts: t('guts'), def: 1 - (e.def || 0)
+    mx: Math.round((64 + 13 * L + (P.add.hp || 0) + (e.hp || 0)) * (1 + .15 * t('skin')) * fam * M.prime), atk: (10 + 2.5 * L + (P.add.atk || 0) + (e.atk || 0)) * (1 + .12 * t('power')) * M.prime,
+    spd: 205 * (1 + .08 * t('legs') + (e.spd || 0) + (P.add.spd || 0) + (z.spd || 0)), voice: 1 + .2 * t('voice') + (e.voice || 0) + (P.add.voice || 0) + (z.voice || 0), dcd: 1.05 * (1 - .25 * t('leap')), gain: 1 + .3 * t('throat') + (e.gain || 0) + (z.gain || 0),
+    eat: 1 + .5 * t('eat') + (e.eat || 0) + (z.eat || 0), pals: (1 + .25 * t('pals')) * M.pals, guts: t('guts'), def: 1 - (e.def || 0) - (z.def || 0)
   };
 }
 const needXp = L => 18 + L * 15 + L * L * .9 | 0;
@@ -35,24 +35,26 @@ function foe(kind, lv, x, y, by, hard = 1) {
 const BEAST = { sv: ['buffalo', 'leopard'], wt: ['croc', 'buffalo'], co: ['croc', 'leopard'], fo: ['leopard', 'buffalo'], mt: ['leopard'], ds: ['cheetah'] };
 // o: {P, lv, bio, mode:'land'|'king'|'walk'|'final', by, pals:[{id,sk}], quest, hard, seed}
 function makeField(o) {
+  o = { ...o, hard: (o.hard || 1) * (1 + Math.min(.06, o.lv * .008)) }; // からだづくりで強くなるぶん、相手も強く
   let s = o.seed || 1; const q = () => (s = (s * 16807) % 2147483647) / 2147483647, qq = (a, b) => a + q() * (b - a);
   const st = heroStat(o.P), F = { ...o, w: FW, h: FH, t: 0, ev: [], foes: [], prey: [], drops: [], shots: [], traps: [], obs: [], npcs: [], rings: [], win: 0, lose: 0, kills: 0, st };
   F.hero = { team: 1, x: FW / 2, y: FH - 150, f: 1, ang: -Math.PI / 2, r: 24, hp: st.mx, mx: st.mx, gauge: 55, acd: 0, combo: 0, ct: 0, dash: 0, dcd: 0, chg: 0, inv: 0, hurt: 0, atkT: 0, ph: 0, mv: 0, guts: st.guts };
   if (o.mood == 0) F.hero.gauge = 100; if (o.mood == 1) F.hero.hp = F.hero.mx = Math.round(st.mx * 1.15);
   const n = { sv: 20, ds: 15, fo: 46, mt: 30, wt: 24, co: 20 }[o.bio] || 20, big = o.mode == 'king' || o.mode == 'final' || o.mode == 'hunt';
   const free = (x, y, r) => F.obs.every(b => Math.hypot(b.x - x, b.y - y) > b.r + r) && Math.hypot(x - FW / 2, y - (FH - 150)) > r + 110 && Math.hypot(x - FW / 2, y - 300) > r + (big ? 300 : 170);
-  const ponds = { wt: 3, co: 2, fo: 1, sv: 1 }[o.bio] || 0;
+  const ponds = ({ wt: 3, co: 2, fo: 1, sv: 1 }[o.bio] || 0) + (o.wet ? 1 : 0);
   for (let i = 0; i < ponds; i++) { const r = qq(70, 120), x = qq(200, FW - 200), y = qq(480, FH - 420); if (free(x, y, r)) F.obs.push({ k: 'pond', x, y, r }) }
   for (let i = 0; i < n * 3 && F.obs.length < n; i++) { const x = qq(70, FW - 70), y = qq(120, FH - 90), k = q(); if (free(x, y, 60)) F.obs.push({ k: k < .62 ? 'tree' : k < .85 ? 'rock' : 'bush', x, y, r: k < .62 ? 17 : k < .85 ? 28 : 22, v: Math.floor(q() * 3), z: qq(.85, 1.25) }) }
   const spot = r => { for (let i = 0; i < 60; i++) { const x = qq(130, FW - 130), y = qq(380, FH - 330); if (free(x, y, r)) return [x, y] } return [FW / 2, FH / 2] };
   const pack = (k, c, y) => { const [x, yy] = spot(90), cy = y || yy; for (let i = 0; i < c; i++) F.foes.push(foe(k, o.lv, x + Math.cos(i * 2.2) * 55, cy + Math.sin(i * 2.2) * 45, o.by, o.hard)) };
   const trap = c => { for (let i = 0; i < c; i++) { const [x, y] = spot(60); F.traps.push({ x, y, on: 1 }) } }, men = (c, t) => { const [x, y] = spot(90); for (let i = 0; i < c; i++) F.foes.push(foe('hunter', o.lv, x + i * 70, y + i * 30, o.by, o.hard)); trap(t) };
-  if (o.mode == 'land') { pack('hyena', 2 + (o.lv > 4) + (o.lv > 11)); pack('young', 1 + (o.lv > 8)); const bs = BEAST[o.bio] || BEAST.sv; if (o.lv > 1) pack(bs[o.seed % bs.length], 1 + (o.lv > 10)); else pack('young', 1); if (o.man) men(1 + (o.lv > 9), 3); const b = foe('leader', o.lv, FW / 2, 300, o.by, o.hard); F.foes.push(b, foe('young', o.lv, FW / 2 - 95, 350, o.by, o.hard)); F.boss = b }
+  if (o.mode == 'land') { pack('hyena', 2 + (o.lv > 4) + (o.lv > 11) + (o.slot == 3)); pack('young', 1 + (o.lv > 8)); const bs = BEAST[o.bio] || BEAST.sv; if (o.lv > 1) pack(bs[o.seed % bs.length], 1 + (o.lv > 10)); else pack('young', 1); if (o.man) men(1 + (o.lv > 9), 3); const b = foe('leader', o.lv, FW / 2, 300, o.by, o.hard); F.foes.push(b, foe('young', o.lv, FW / 2 - 95, 350, o.by, o.hard)); F.boss = b }
   else if (o.mode == 'hunt') { men(2, 0); men(1 + (o.lv > 8), 7); F.boss = foe('jeep', o.lv, FW / 2, 300, o.by, o.hard); F.foes.push(F.boss) }
   else if (o.mode == 'walk') { pack('hyena', 3); pack('hyena', 3 + (o.lv > 6)) }
   else { if (o.mode == 'king') pack('young', 2, FH - 700); F.boss = foe('king', o.lv, FW / 2, 300, o.by, (o.hard || 1) * (o.mode == 'final' ? 1.22 : 1)); F.foes.push(F.boss) }
+  if (F.boss && F.boss.k != 'jeep') F.boss.hp = F.boss.mx *= 1 - awe(o.P);
   F.pals = o.pals.map((p, i) => ({ ...p, x: F.hero.x + (i ? 50 : -50), y: F.hero.y + 45, f: 1, i, c: 1, sc: rnd(4, 7), ph: i, mv: 0, atkT: 0 }));
-  for (let i = 0; i < (big ? 2 : 5); i++) { const [x, y] = spot(40); F.prey.push({ k: choose1(['gazelle', 'gazelle', 'gnu', 'zebra']), x, y, f: 1, a: rnd(0, 6), tm: rnd(0, 2), ph: 0, mv: 0, r: 22 }) }
+  for (let i = 0; i < (big ? 2 : o.wet ? 4 : 6); i++) { const [x, y] = spot(40); F.prey.push({ k: choose1(['gazelle', 'gazelle', 'gnu', 'zebra']), x, y, f: 1, a: rnd(0, 6), tm: rnd(0, 2), ph: 0, mv: 0, r: 22 }) }
   if (!big) for (let i = 0; i < 2; i++) { const [x, y] = spot(40); F.drops.push({ k: 'shine', x, y, t: 0 }) }
   if (o.quest) { const [x, y] = spot(70); F.npcs.push({ k: o.quest.who, x, y: Math.max(y, 620), f: 1, q: 1, r: 40 }); F.q = { ...o.quest, st: 0, have: 0, pts: Array.from({ length: o.quest.need }, () => spot(40)) } }
   return F;

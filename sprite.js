@@ -17,7 +17,7 @@ const KIND = {
 // who: 'lion:キャラ名' か KIND の名前。fr: 0〜5 走る, 'i' 立つ, 'a' とびかかる
 function sprite(who, fr) {
   if (ODD[who]) { const k = who + fr; return SPR[k] || (SPR[k] = ODD[who](fr)) }
-  const ch = who.startsWith('lion:') ? CH[who.slice(5)] : null, key = who + fr + (ch ? ch.fur + ch.mane + (ch.acc || '') : ''); if (SPR[key]) return SPR[key]; // 代替わりで見た目が変わる
+  const ch = who.startsWith('lion:') ? CH[who.slice(5)] : null, key = who + fr + (ch ? ch.fur + ch.mane + (ch.mn ?? '') + (ch.acc || '') : ''); if (SPR[key]) return SPR[key]; // 代替わりで見た目が変わる
   const o = ch ? { ...KIND.lion, col: ch.fur } : KIND[who];
   const cv = document.createElement('canvas'); cv.width = SW * SZ; cv.height = SH * SZ; const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(SZ, SZ); g.lineCap = g.lineJoin = 'round';
   let sd = 99; for (const c of who) sd = (sd * 31 + c.charCodeAt()) >>> 0; const rn = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, rr = (a, b) => a + rn() * (b - a);
@@ -53,8 +53,9 @@ function sprite(who, fr) {
   if (o.patch) { g.fillStyle = 'rgba(128,66,26,.88)'; const pt = (x, y, r) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * 1.047 + rr(-.2, .2); g.lineTo(x + Math.cos(a) * r * rr(.8, 1.15), y + Math.sin(a) * r * rr(.8, 1.15)) } g.fill() }; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) pt(hx - 6 + i * 10 + j % 2 * 5, by - 12 + j * 9, 4.4); for (let i = 0; i < 8; i++) for (const s of [-4, 4]) pt(sx + 3 + (nx - sx - 3) * i / 8 + s, by - 8 + (nyy - by + 8) * i / 8, 3.2) }
   if (o.dark) { g.fillStyle = 'rgba(40,26,18,.5)'; g.fillRect(0, gy - 16, SW, 20) }
   g.globalCompositeOperation = 'source-over';
-  const maneHair = (n, m1, m2) => { for (let i = 0; i < n; i++) { const a = rr(-Math.PI, Math.PI), q = Math.sqrt(rn()), x = nx - 6 + Math.cos(a) * 13 * q, y = nyy + 3 + Math.sin(a) * 15 * q, dir = Math.atan2(y - nyy + 7, x - nx - 12) + rr(-.3, .3); blade(g, x, y, dir, rr(8, 18), rr(1.3, 2.8), mix(mix(m2, m1, rr(.1, 1)), Math.sin(a) > .2 ? DARK : LIGHT, rr(0, .33)), .95) } };
-  if (ch && ch.mane) { const m1 = hex(ch.mane), m2 = hex(ch.mane2); g.fillStyle = rgb(mix(m2, DARK, .35)); g.beginPath(); g.ellipse(nx - 6, nyy + 4, 18, 21, 0, 0, 7); g.fill(); maneHair(430, m1, m2); head(); for (let i = 0; i < 90; i++) blade(g, nx - rr(4, 13), nyy + rr(-14, 12), Math.PI + rr(-.9, .9), rr(7, 14), rr(1.2, 2.3), mix(m2, m1, rr(.3, 1)), .95) }
+  const mn = ch && ch.mn != null ? .5 + .5 * ch.mn : 1;
+  const maneHair = (n, m1, m2) => { for (let i = 0; i < n; i++) { const a = rr(-Math.PI, Math.PI), q = Math.sqrt(rn()), x = nx - 6 + Math.cos(a) * 13 * q, y = nyy + 3 + Math.sin(a) * 15 * q, dir = Math.atan2(y - nyy + 7, x - nx - 12) + rr(-.3, .3); blade(g, x, y, dir, rr(8, 18) * mn, rr(1.3, 2.8), mix(mix(m2, m1, rr(.1, 1)), Math.sin(a) > .2 ? DARK : LIGHT, rr(0, .33)), .95) } };
+  if (ch && ch.mane) { const m1 = hex(ch.mane), m2 = hex(ch.mane2); g.fillStyle = rgb(mix(m2, DARK, .35)); g.beginPath(); g.ellipse(nx - 6, nyy + 4, 18 * mn, 21 * mn, 0, 0, 7); g.fill(); maneHair(430, m1, m2); head(); for (let i = 0; i < 90; i++) blade(g, nx - rr(4, 13), nyy + rr(-14, 12), Math.PI + rr(-.9, .9), rr(7, 14) * mn, rr(1.2, 2.3), mix(m2, m1, rr(.3, 1)), .95) }
   if (o.crest) for (let i = 0; i < 60; i++) { const q = rn(); blade(g, sx - 2 + (nx - sx - 2) * q - 4, by - o.H * .5 + (nyy - o.head * .7 - by + o.H * .5) * q, -Math.PI / 2 - .7 + rr(-.3, .3), rr(5, 10), 1.6, mix(DARK, base, o.stripe ? rr(0, .7) : rr(0, .3)), .95) }
   // 毛並み
   const im = g.getImageData(0, 0, cv.width, cv.height).data; g.setTransform(SZ, 0, 0, SZ, 0, 0);
