@@ -107,7 +107,7 @@ function advice() {
   if (S.ko > 1) return 'まともに受けないで、赤い印が出たら横へとびかかるの。';
   if (k && canEnter(k)) return `${pl(k).n}に、${CH[S.reg[k]].n}がいる。勝てば、残りの縄張りもまとめて手に入るよ。`;
   if (k) return `${CH[S.reg[k]].n}のところへ行くには、手下の縄張りをあと${needFor(S.reg[k])}か所。`;
-  if (S.party.length < 2 && S.pals.length > 1) return '仲間は2頭まで連れて歩けるよ。「群れ」から選んで。';
+  if (S.party.length < 2 && S.pals.length > 1) return '特技を使う仲間を2頭まで選べるよ。「群れ」から。ほかのみんなも、ついてくる。';
   return '近くの縄張りから、順番にいこう。困っている動物がいたら、助けてあげて。';
 }
 function info() {
@@ -154,7 +154,7 @@ async function growth() {
 }
 async function walk(id) {
   if (lock) return; lock = true; Snd.init(); const r = await playField(fieldOpt(id, 'walk'), hooks(id)); S.time += r.sec; Snd.scene('map');
-  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } pass(); await growth(); await ADBREAK(); lock = false; save(); paint();
+  if (r.res == 'lose') { toast([['bad', `${pl(id).n}でハイエナに笑われた。`]]) } else if (Math.random() < .5) await visit(); pass(); await growth(); await ADBREAK(); lock = false; save(); paint();
 }
 async function attack(id) {
   if (lock || !canEnter(id)) return; lock = true; Snd.init(); const king = isHome(id), k = S.reg[id], p = pl(id);
@@ -191,7 +191,7 @@ async function pack() {
   for (let go = 1; go;) {
     go = 0; const s = heroStat(S), tr = TRAITS.filter(t => S.tr[t.id]);
     const i = await ask(`<h2>${esc(S.name)}の群れ</h2><p>${S.gen + 1}代目のボスと、${prideN() - 1}頭${S.preg ? `。${esc(S.preg.mom)}のおなかに、子どもがいる` : ''}。</p><div class="nums"><div>レベル<b>${S.lv}</b></div><div>体力<b>${s.mx}</b></div><div>力<b>${Math.round(s.atk)}</b></div></div>
-      ${cubs().length ? `<h3>子ども（あと${Math.max(1, GROW - S.claims + cubs()[0].born)}か所で大きくなる）</h3><div class="cubs">${cubs().map(m => face(m)).join('')}</div>` : ''}<h3>連れて歩く仲間（2頭まで）</h3><div class="pals">${S.pals.map(p => `<button data-p="${p}" aria-pressed="${S.party.includes(p)}" class="${S.party.includes(p) ? 'on' : ''}">${lion(CH[p])}<span><b>${CH[p].n}</b>${CH[p].join}</span></button>`).join('')}</div>
+      ${cubs().length ? `<h3>子ども（あと${Math.max(1, GROW - S.claims + cubs()[0].born)}か所で大きくなる）</h3><div class="cubs">${cubs().map(m => face(m)).join('')}</div>` : ''}<h3>特技を使う仲間（2頭まで）</h3><p class="mt">選ばなかった仲間と子どもも、みんな野原についてくる。</p><div class="pals">${S.pals.map(p => `<button data-p="${p}" aria-pressed="${S.party.includes(p)}" class="${S.party.includes(p) ? 'on' : ''}">${lion(CH[p])}<span><b>${CH[p].n}</b>${CH[p].join}</span></button>`).join('')}</div>
       <h3>お守り（1つだけ）</h3><div class="pals">${S.bag.length + riverGear().length ? [...S.bag, ...riverGear()].map(b => `<button data-c="${b}" aria-pressed="${S.eq == b}" class="${S.eq == b ? 'on' : ''}"><span><b>${CHARMS[b].n}</b>${CHARMS[b].d}</span></button>`).join('') : '<p>まだない。困っている動物を助けるか、光る落とし物をさがそう。</p>'}</div>
       <h3>特技</h3><p>${tr.length ? tr.map(t => t.n + (S.tr[t.id] > 1 ? '×' + S.tr[t.id] : '')).join('、') : 'まだない。レベルが2つ上がるごとに1つおぼえる。'}</p>`, [['とじる']], 'wide', d => {
       const re = () => { Snd.tap(); go = 1; const y = d.scrollTop; d.querySelector('.ch button').click(); setTimeout(() => d.scrollTop = y, 0) };
@@ -231,7 +231,7 @@ async function finish() {
   const m = Math.round(S.time / 60), l = S.lost || 0, rk = l == 0 ? ['太陽にとどく声', '一度も負けなかった。昼寝も、だれにもじゃまされない。'] : l <= 4 ? ['ちゃんとした百獣の王', '王と名乗って、笑われない。'] : l <= 12 ? ['転んでも王', '負けた数だけ、起き上がった。'] : ['あきらめない大王', '大陸でいちばん負けて、いちばん最後に立っていた。'];
   $('scr').innerHTML = `<div class="title">${scene('sv')}<div class="hero">${lion(CH.me, 'roar')}</div><h1 class="s">アフリカ統一</h1><p>${esc(S.name)}は、大陸じゅうに聞こえる声でほえた。<br>そして、20時間寝た。</p><div class="go"><button class="main" id="res">成績を見る</button></div></div>`;
   $('res').onclick = async () => {
-    await ask(`<h2>${rk[0]}</h2><p>${rk[1]}</p><div class="st"><div>レベル<b>${S.lv}</b></div><div>風格<b>${rankOf(dignity(S))}</b></div><div>旅した年月<b>${Math.round(S.claims / 2)}年</b></div><div>野原にいた時間<b>${m}分</b></div><div>追い返された<b>${l}回</b></div><div>助けた動物<b>${S.quests || 0}頭</b></div><div>群れ<b>${prideN()}頭</b></div><div>ボス<b>${S.gen + 1}代目</b></div><div>生まれた子<b>${S.born}頭</b></div><div>追い払った密猟団<b>${S.poach || 0}組</b></div><div>ニャー<b>${S.nya}回</b></div></div><p class="fact">本物のライオンの縄張りは小さくなり続けていて、昔の1割もないとされる。野生の数は2万頭あまりと見積もられている。</p>`, [['表紙へもどる']]);
+    await ask(`<h2>${rk[0]}</h2><p>${rk[1]}</p><div class="st"><div>レベル<b>${S.lv}</b></div><div>風格<b>${rankOf(dignity(S))}</b></div><div>旅した年月<b>${Math.round(S.claims / 2)}年</b></div><div>野原にいた時間<b>${m}分</b></div><div>追い返された<b>${l}回</b></div><div>助けた動物<b>${S.quests || 0}頭</b></div><div>群れ<b>${prideN()}頭</b></div><div>ボス<b>${S.gen + 1}代目</b></div><div>生まれた子<b>${S.born}頭</b></div><div>追い払った密猟団<b>${S.poach || 0}組</b></div><div>守りぬいた縄張り<b>${S.defs || 0}回</b></div><div>ニャー<b>${S.nya}回</b></div></div><p class="fact">本物のライオンの縄張りは小さくなり続けていて、昔の1割もないとされる。野生の数は2万頭あまりと見積もられている。</p>`, [['表紙へもどる']]);
     await ADBREAK(); wipe(); title();
   };
   lock = false;
@@ -265,7 +265,7 @@ $('menuB').onclick = async () => {
     const l = Object.entries(PL[S.map]), got = k => S.seen[S.map + k];
     await ask(`<h2>縄張り手帳</h2><p>${l.filter(([k]) => got(k)).length}／${l.length}か所</p><div class="book" tabindex="0">${l.map(([k, p]) => got(k) ? `<div><b>${p.n}</b>${p.d}</div>` : `<div class="no"><b>${p.n}</b>まだ行っていない。</div>`).join('')}</div>`, [['とじる']], 'wide');
   }
-  if (a == 'あそびかた') await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>時間。</b>行動すると、朝・昼・夕方・夜と進む。縄張りを1つ取ると、半年たつ。負けても年はとらない。</p><p><b>からだづくり。</b>昼寝のとき、半年に1回、力・体・足・声・たてがみ・きずなのどれかを育てられる。「ボス」で見られる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
+  if (a == 'あそびかた') await ask(`<h2>あそびかた</h2><div class="fact"><p><b>縄張り争い。</b>野原の奥にいる親分を追いだすと、その土地が手に入る。</p><p><b>ひっかく。</b>3回目が強い。当てるほど「のど」がたまる。</p><p><b>とびかかる。</b>とんでいるあいだは当たらない。赤い印が出たら、横へ。</p><p><b>ほえる。</b>長押しでため、黄色の輪で放すと一番強い。まわりの相手がすくむ。のばしすぎると「ニャー」。</p><p><b>歩きまわる。</b>自分の縄張りでは、狩り、落とし物さがし、動物の頼みごとができる。</p><p><b>時間。</b>行動すると、朝・昼・夕方・夜と進む。縄張りを1つ取ると、半年たつ。負けても年はとらない。</p><p><b>からだづくり。</b>昼寝のとき、半年に1回、力・体・足・声・たてがみ・きずなのどれかを育てられる。「ボス」で見られる。</p><p><b>昼寝。</b>サバ子と話すと、強くなることがある。</p><p><b>ほかの相手。</b>ヒョウ、チーター、ワニ、バッファローもいる。密猟者の赤い線は銃のねらい。木や岩のかげに入るか、ほえれば逃げだす。わなは、とびこえられる。</p><p><b>群れ。</b>縄張りがふえると、仲間が加わったり、つがいになって子どもが生まれたりする。子どもが育てば、ボスの座をゆずれる。</p><p><b>守り。</b>よその王の手下が、巣をめがけて攻めてくることがある。3組目の親分を追い払えば勝ち。巣が荒らされると、その縄張りを取られる。</p><p><b>川。</b>1日1回、無料で何かが流れてくる。お守りか、見た目のかざり。なくても最後まで遊べる。</p><p><b>王♛。</b>手下の縄張りをいくつか取ると、いどめる。勝つと仲間になる。</p><p>負けても、経験は残る。負けが続くと相手が少し弱くなる。</p><p>パソコン：矢印キーで動く、Z ひっかく、X とびかかる、C ほえる。</p></div>`, [['とじる']]);
   if (a.startsWith('音：')) { Snd.set(!Snd.on); try { localStorage.setItem('lion_mute', Snd.on ? '' : '1') } catch (e) { } }
   if (a == '広告を消す') ADSHOP();
   lock = false; if (a.startsWith('表紙へもどる')) { save(); title() }

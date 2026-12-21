@@ -39,7 +39,8 @@ function learnTrait(id) { S.tr[id] = (S.tr[id] || 0) + 1; S.learn++ }
 const palSkill = id => CH[id].sk;
 function fieldOpt(id, mode) {
   const quest = (mode == 'land' || mode == 'walk') && !S.helped[S.map + id] ? pick(QUESTS) : null; let seed = 11; for (const c of S.map + id) seed = seed * 33 % 99991 + c.charCodeAt();
-  return { P: S, lv: mode == 'walk' ? Math.max(1, lvOf(id) - 1) : mode == 'final' ? lvOf(id) + 1 : lvOf(id), bio: pl(id).b, mode, by: mode == 'final' ? 'kF' : S.reg[id], pals: S.party.map(p => ({ id: p, sk: palSkill(p) })), quest, hard: hard(), seed, slot: S.slot, wet: wet(S), man: mode == 'land' && S.claims >= 3 && Math.random() < .4 };
+  return { P: S, lv: mode == 'walk' ? Math.max(1, lvOf(id) - 1) : mode == 'final' ? lvOf(id) + 1 : lvOf(id), bio: pl(id).b, mode, by: mode == 'final' ? 'kF' : S.reg[id], pals: S.party.map(p => ({ id: p, sk: palSkill(p) })), quest, hard: hard(), seed, slot: S.slot, wet: wet(S), herdOn: mode == 'walk' && Math.random() < .4,
+    crowd: [...S.pals.filter(p => !S.party.includes(p)).map(id => ({ id })), ...(S.mem || []).filter(m => m.baby).map(m => ({ id: m.id, small: 1 }))], man: mode == 'land' && S.claims >= 3 && Math.random() < .4 };
 }
 function nextCharm() { const l = Object.keys(CHARMS).filter(k => !CHARMS[k].g && !S.bag.includes(k)); return l.length ? pick(l) : null }
 const getS = () => S, setS = x => S = x;

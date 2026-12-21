@@ -44,9 +44,15 @@ function nextPride() {
   const c = S.claims; if (S.preg && c >= S.preg.due) return 'birth'; if (cubs().some(grown)) return 'grow';
   if (heirs().length && c - S.tHeir >= 5) return 'heir'; if (c >= 7 && c - S.tRival >= (S.mane >= 60 ? 9 : 7) && adults().length) return 'rival';
   if (c >= 5 && c - (S.tPoach || -2) >= 7) return 'poach';
+  if (c >= 4 && c - (S.tDef ?? 1) >= 6 && raidFrom()) return 'raid';
   if (!S.preg && c >= 3 && c - S.tMate >= (S.gen ? 2 : 3) && S.mem.length < MAXMEM - 3 && cubs().length < 3 && heirs().length < 3 && mates().length) return 'mate';
   if (c >= 2 && c - S.tJoin >= (S.mane >= 60 ? 4 : 5) && S.mem.length < MAXMEM) return 'join'; return null;
 }
+
+// よその王の手下が攻めてくる縄張り。まだ負かしていない王の土地ととなり合う、自分の縄張り（はじめの土地はのぞく）
+function raidFrom() { const l = []; for (const id of ids().filter(mine)) { if (id == S.home || id == HOMES[S.home].start) continue; for (const a of adj(id)) { const k = S.reg[a]; if (!mine(a) && S.king[k] && !S.king[k].beat) l.push([k, id]) } } return l.length ? pick(l) : null }
+// 縄張りを明けわたす。攻めてきた王の土地になり、取りかえすこともできる
+function giveUp(id, k) { S.own[id] = 0; const o = S.reg[id]; if (S.king[o] && !S.king[o].beat && S.cl[o] > 0) S.cl[o]--; S.reg[id] = k }
 
 // ---- ここから会話
 const JOINS = {
@@ -100,6 +106,15 @@ const PE = {
     if (r.res != 'win') return talk([['saba', , '無事でよかった。相手は道具を持ってるからね。'], ['saba', , 'レンジャーの車の音がする。あとは、あの人たちにまかせよう。']]);
     const c = giveCharm(); S.poach = (S.poach || 0) + 1; if (!c) S.add.hp = (S.add.hp || 0) + 10; Snd.big();
     await ask(lion(CH.me, 'roar') + `<h2>密猟団を追い払った</h2><p>ジープは、自分たちが掘った穴にはまっていた。あとからレンジャーが来て、全員つれていった。<br>${c ? `落とし物の「${CHARMS[c].n}」を拾った。` : '体力 ＋10。'}</p><p class="fact">密猟は法律で禁じられている。針金のわなは、ほかの動物をねらったものでも、ライオンがかかって命を落とすことがある。</p>`);
+  },
+  async raid() {
+    const [k, id] = raidFrom(), p = pl(id), c = CH[k]; S.tDef = S.claims; Snd.scene('boss');
+    const i = await talk([['saba', , `たいへん。${c.n}の手下が、${p.n}に入ってきた。`], ['saba', , cubs().length ? '子どもたちのいる巣のほうへ、まっすぐ来てる。' : 'みんなの昼寝場所のほうへ、まっすぐ来てる。'], ['me', , pick(['（朝ごはんの途中だった）', '（昼寝の途中だった）', '（せっかく、たてがみを整えたのに）'])]], [['守りに行く', '巣を守る。親分を追い払えば勝ち', 'main'], ['ゆずる', `${p.n}を明けわたす`]]);
+    if (i) { giveUp(id, k); raise(S, 'mane', -2); return talk([['saba', , `${p.n}は、${c.n}のものになった。……となりから、取りかえせるよ。`]]) }
+    const o = fieldOpt(id, 'def'); o.by = k; o.quest = null; const r = await playField(o, hooks(id, { tip: '巣にいる仲間を守れ。3組目の親分を追い払えば勝ち' })); S.time += r.sec; pass(); Snd.scene('map');
+    if (r.res != 'win') { giveUp(id, k); raise(S, 'mane', -3); raise(S, 'bond', -2); syncPride(); return talk([['saba', , r.res == 'lose' ? `巣は荒らされたけど、みんな逃げきったよ。${p.n}は、取られちゃった。` : `${p.n}は、ゆずることにしたよ。みんな無事。`], ['saba', , 'となりから、取りかえせる。白いふちになってるはず。']]) }
+    S.defs = (S.defs || 0) + 1; raise(S, 'mane', 3); raise(S, 'bond', 4); gainXp(4 + 2 * o.lv); syncPride(); Snd.big();
+    await ask(lion(CH.me, 'roar') + `<h2>${esc(p.n)}を守りぬいた</h2><p>${esc(c.n)}の手下は、しっぽを巻いて帰っていった。<br>たてがみ ＋3、きずな ＋4。</p><p class="fact">本物のライオンも、縄張りの境を見回り、ほえて「ここはうちだ」と知らせる。よその群れとの争いは、命がけになる。</p>`); await growth();
   },
   async rival() {
     S.tRival = S.claims; const lk = pick(LOOK.m); CH.ch = { n: pick(['放浪のガンテツ', '流れ者のジロリ', 'どろぼうネコのゴンザ', '三男坊のブラリ']), fur: lk[0], mane: lk[1], mane2: lk[2], sp: 16, c: '#8a5a2a', acc: 'scar' };
